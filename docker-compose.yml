@@ -1,15 +1,14 @@
 # Portable docker-compose template for any sing-box/mihomo + Tailscale host.
-# On Linux: set network_mode: host and mount /var/run/tailscale/tailscaled.sock.
-# On macOS (OrbStack): put host-specific mounts in docker-compose.override.yml (gitignored).
+# Default binds to 127.0.0.1:8787 only (safe by default).
+# Put LAN/Tailnet bindings or custom scope.yaml mounts in docker-compose.override.yml.
 services:
   net-scope:
+    image: ghcr.io/dysnom1a/net-scope:latest
     build: .
-    image: net-scope:latest
     container_name: net-scope
     restart: unless-stopped
     ports:
-      - "0.0.0.0:8787:8787"
-      - "0.0.0.0:8788:8788"
+      - "127.0.0.1:8787:8787"
     environment:
       - NET_SCOPE_HOST=0.0.0.0
       - NET_SCOPE_PORT=8787
