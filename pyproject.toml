@@ -1,0 +1,11 @@
+[project]
+name = "net-scope"
+version = "0.1.0"
+description = "Runtime network topology fact engine and dashboard implementing entities/SCOPE.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+net-scope = "net_scope.server:main"

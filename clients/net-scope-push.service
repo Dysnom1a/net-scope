@@ -1,0 +1,10 @@
+[Unit]
+Description=Push read-only network observations to net-scope hub
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/bin/node-push.py
+Environment=NET_SCOPE_HUB=http://<hub-tailscale-ip>:8787/api/ingest
+Environment=NET_SCOPE_VANTAGE=<node-id>
+Environment=NET_SCOPE_LAN_IF=wlo1

@@ -1,0 +1,64 @@
+# scope.example.yaml — copy to your private scope.yaml and pass via NET_SCOPE_FILE
+version: 0
+updated: 2026-01-01
+defaults:
+  may_probe: false
+  may_record: false
+  may_act: false
+
+targets:
+  - id: mac-mini
+    kind: host
+    tailscale: 100.64.0.10
+    lan: 192.168.0.10
+    owner: user
+    note: Primary proxy hub running sing-box and net-scope
+    may_probe: true
+    may_record: true
+    may_act: false
+
+  - id: workstation-1
+    kind: host
+    tailscale: 100.64.0.20
+    lan: 192.168.0.20
+    owner: user
+    note: Linux workstation pushing observations via POST /api/ingest
+    may_probe: true
+    may_record: true
+    may_act: false
+
+  - id: upstream-vps
+    kind: host
+    tailscale: 100.64.0.30
+    public_ip: 203.0.113.10
+    public_port: 443
+    owner: user
+    note: Upstream sing-box exit VPS
+    may_probe: true
+    may_record: true
+    may_act: false
+
+services:
+  - id: sing-box
+    host: mac-mini
+    kind: launchd
+    managed_by: launchd (system/com.example.sing-box)
+    exposure: loopback+tun
+    endpoint: 127.0.0.1:2080 / 127.0.0.1:9090
+    probe:
+      type: tcp
+      host: 127.0.0.1
+      port: 2080
+    note: Core proxy gateway
+
+  - id: net-scope
+    host: mac-mini
+    kind: launchd
+    managed_by: launchd (com.local.net-scope)
+    exposure: lan
+    endpoint: "*:8787"
+    probe:
+      type: tcp
+      host: 127.0.0.1
+      port: 8787
+    note: Runtime topology and service SSOT hub

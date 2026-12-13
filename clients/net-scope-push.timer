@@ -1,0 +1,10 @@
+[Unit]
+Description=Run net-scope vantage push every 60s
+
+[Timer]
+OnBootSec=15s
+OnUnitActiveSec=60s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

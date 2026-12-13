@@ -1,0 +1,1745 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="base16-everforest-dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#232a2e" id="metaThemeColor" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" type="image/svg+xml" href="/icon.svg" />
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+<link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
+<title>net-scope · 运行时网络拓扑事实源</title>
+<style>
+  :root {
+    /* =========================================================
+       Base16: Everforest Dark (Medium)
+       Swap these 16 tokens to switch to any Base16 color scheme
+       ========================================================= */
+    --base00: #2d353b; /* Default Background */
+    --base01: #343f44; /* Lighter Background (Cards / Panels) */
+    --base02: #475258; /* Selection / Borders / Elevated */
+    --base03: #859289; /* Comments / Muted */
+    --base04: #9da9a0; /* Dark Foreground / Secondary */
+    --base05: #d3c6aa; /* Default Foreground / Primary Text */
+    --base06: #e6e2cc; /* Light Foreground / Headings */
+    --base07: #f3ead3; /* Lightest Foreground */
+    --base08: #e67e80; /* Red (Errors / Disputed) */
+    --base09: #e69875; /* Orange (Warnings / Drift) */
+    --base0A: #dbbc7f; /* Yellow (Stale / Caution) */
+    --base0B: #a7c080; /* Green (Corroborated / Primary Accent) */
+    --base0C: #83c092; /* Aqua (Observed / Secondary Accent) */
+    --base0D: #7fbbb3; /* Blue (Info / Links) */
+    --base0E: #d699b6; /* Purple (Special Tags) */
+    --base0F: #9da9a0; /* Deprecated / Neutral */
+
+    /* Semantic Tokens */
+    --bg-canvas: #232a2e;
+    --bg-header: rgba(35, 42, 46, 0.9);
+    --bg: var(--base00);
+    --surface: var(--base01);
+    --surface-2: #3a464c;
+    --surface-hover: #3c4841;
+    --surface-inset: #272e33;
+    --th-bg: rgba(52, 63, 68, 0.55);
+    --border: rgba(133, 146, 137, 0.24);
+    --border-strong: var(--base02);
+    --text: var(--base05);
+    --text-strong: var(--base06);
+    --text-bright: var(--base07);
+    --muted: var(--base03);
+    --secondary: var(--base04);
+
+    --green: var(--base0B);
+    --aqua: var(--base0C);
+    --blue: var(--base0D);
+    --yellow: var(--base0A);
+    --orange: var(--base09);
+    --red: var(--base08);
+    --purple: var(--base0E);
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.22);
+    --shadow-float: 0 12px 36px rgba(0, 0, 0, 0.45);
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  }
+
+  /* Base16: Everforest Light (Medium) */
+  :root[data-theme="base16-everforest-light"] {
+    color-scheme: light;
+    --base00: #fdf6e3;
+    --base01: #f4f0d9;
+    --base02: #e6e2cc;
+    --base03: #939f91;
+    --base04: #829181;
+    --base05: #5c6a72;
+    --base06: #4c565c;
+    --base07: #3c474d;
+    --base08: #f85552;
+    --base09: #f57d26;
+    --base0A: #dfa000;
+    --base0B: #8da101;
+    --base0C: #35a77c;
+    --base0D: #3a94c5;
+    --base0E: #df69ba;
+    --base0F: #829181;
+
+    --bg-canvas: #efebd4;
+    --bg-header: rgba(239, 235, 212, 0.9);
+    --surface-2: #eae4ca;
+    --surface-hover: #e5dfc5;
+    --surface-inset: #f8f3df;
+    --th-bg: rgba(230, 226, 204, 0.7);
+    --border: rgba(130, 145, 129, 0.28);
+    --shadow-card: 0 4px 18px rgba(92, 106, 114, 0.09);
+    --shadow-float: 0 12px 32px rgba(92, 106, 114, 0.22);
+  }
+
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+
+  body {
+    margin: 0;
+    background: var(--bg-canvas);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg-canvas); }
+  ::-webkit-scrollbar-thumb { background: var(--base02); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--base03); }
+
+  /* Compact Single-Row Sticky Navbar */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: 52px;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-header);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    flex-wrap: nowrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .brand-logo {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, rgba(167, 192, 128, 0.24), rgba(131, 192, 146, 0.12));
+    border: 1px solid rgba(167, 192, 128, 0.45);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--green);
+    flex-shrink: 0;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--text-bright);
+    letter-spacing: -0.2px;
+    white-space: nowrap;
+  }
+  .meta-text {
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .nav-icon-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    color: var(--text-strong);
+  }
+  .nav-icon-btn.primary {
+    background: rgba(167, 192, 128, 0.16);
+    border-color: rgba(167, 192, 128, 0.48);
+    color: var(--green);
+  }
+  .nav-icon-btn.probing svg {
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  /* Buttons */
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: var(--surface);
+    color: var(--text-strong);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    font-family: var(--sans);
+    cursor: pointer;
+    transition: border-color 0.16s, background 0.16s, transform 0.12s, color 0.16s;
+  }
+  button:hover:not(:disabled) {
+    border-color: var(--green);
+    background: var(--surface-hover);
+    color: var(--text-bright);
+  }
+  button:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  button.primary {
+    background: rgba(167, 192, 128, 0.18);
+    border-color: rgba(167, 192, 128, 0.55);
+    color: var(--green);
+  }
+  button.primary:hover:not(:disabled) {
+    background: rgba(167, 192, 128, 0.28);
+    border-color: var(--green);
+    color: var(--text-bright);
+  }
+  button.icon-btn {
+    padding: 4px 6px;
+    background: transparent;
+    border-color: transparent;
+    color: var(--muted);
+    border-radius: 6px;
+  }
+  button.icon-btn:hover:not(:disabled) {
+    background: rgba(167, 192, 128, 0.12);
+    border-color: transparent;
+    color: var(--green);
+  }
+  button:disabled {
+    opacity: 0.55;
+    cursor: wait;
+  }
+
+  /* Main Layout */
+  main {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 20px 24px 96px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  /* Module hidden state */
+  .module-hidden {
+    display: none !important;
+  }
+
+  /* Cards (IPFinal crisp card aesthetic in Everforest) */
+  .card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+    box-shadow: var(--shadow-card);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+  }
+  .kpi-card {
+    min-width: 0;
+    background: linear-gradient(180deg, var(--surface) 0%, var(--bg) 100%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px 18px;
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    transition: border-color 0.2s;
+  }
+  .kpi-card:hover {
+    border-color: rgba(167, 192, 128, 0.35);
+  }
+  .kpi-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .kpi-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--secondary);
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0.2px;
+  }
+  .kpi-val {
+    font-family: var(--mono);
+    font-size: 21px;
+    font-weight: 700;
+    color: var(--text-bright);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    letter-spacing: -0.3px;
+  }
+  .kpi-chips {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .kpi-sub {
+    color: var(--muted);
+    font-size: 11.5px;
+    font-family: var(--mono);
+  }
+
+  /* Segmented Health Bar (inspired by IPFinal purity meter) */
+  .health-bar {
+    height: 7px;
+    border-radius: 999px;
+    background: var(--surface-inset);
+    overflow: hidden;
+    display: flex;
+    gap: 2px;
+    padding: 1px;
+    border: 1px solid var(--border);
+  }
+  .health-seg {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.35s ease;
+  }
+  .mini-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-inset);
+    overflow: hidden;
+  }
+  .mini-stat {
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .mini-stat + .mini-stat {
+    border-left: 1px solid var(--border);
+  }
+  .mini-stat-label {
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .mini-stat-val {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-strong);
+  }
+
+  /* Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .st-corroborated, .st-ok {
+    background: rgba(167, 192, 128, 0.16);
+    color: var(--green);
+    border-color: rgba(167, 192, 128, 0.36);
+  }
+  .st-observed {
+    background: rgba(127, 187, 179, 0.16);
+    color: var(--blue);
+    border-color: rgba(127, 187, 179, 0.36);
+  }
+  .st-aqua {
+    background: rgba(131, 192, 146, 0.16);
+    color: var(--aqua);
+    border-color: rgba(131, 192, 146, 0.36);
+  }
+  .st-stale, .st-warn {
+    background: rgba(219, 188, 127, 0.16);
+    color: var(--yellow);
+    border-color: rgba(219, 188, 127, 0.38);
+  }
+  .st-disputed, .st-err {
+    background: rgba(230, 126, 128, 0.16);
+    color: var(--red);
+    border-color: rgba(230, 126, 128, 0.4);
+  }
+  .st-unknown, .st-asserted {
+    background: rgba(133, 146, 137, 0.16);
+    color: var(--secondary);
+    border-color: rgba(133, 146, 137, 0.32);
+  }
+  .st-purple {
+    background: rgba(214, 153, 182, 0.16);
+    color: var(--purple);
+    border-color: rgba(214, 153, 182, 0.36);
+  }
+
+  /* Alert Banner */
+  .alert-box {
+    background: rgba(230, 152, 117, 0.08);
+    border: 1px solid rgba(230, 152, 117, 0.38);
+    border-radius: var(--radius-lg);
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .alert-box h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--orange);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .alert-item {
+    font-size: 12.5px;
+    color: var(--text);
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    line-height: 1.5;
+  }
+  .alert-item code {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    background: rgba(35, 42, 46, 0.75);
+    border: 1px solid var(--border);
+    padding: 1px 6px;
+    border-radius: 5px;
+    color: var(--text-strong);
+  }
+  .sig-icon {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .sig-warn { background: rgba(219, 188, 127, 0.18); color: var(--yellow); border: 1px solid rgba(219, 188, 127, 0.45); }
+  .sig-err { background: rgba(230, 126, 128, 0.18); color: var(--red); border: 1px solid rgba(230, 126, 128, 0.45); }
+  .sig-info { background: rgba(127, 187, 179, 0.18); color: var(--blue); border: 1px solid rgba(127, 187, 179, 0.45); }
+  .sig-ok { background: rgba(167, 192, 128, 0.18); color: var(--green); border: 1px solid rgba(167, 192, 128, 0.45); }
+
+  /* Section Headers */
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .section-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--green);
+    flex-shrink: 0;
+  }
+  .section-head h2 {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--text-strong);
+  }
+
+  /* Topology Canvas */
+  .topo-wrap {
+    overflow-x: auto;
+    background:
+      radial-gradient(rgba(133, 146, 137, 0.14) 1px, transparent 1px),
+      var(--surface-inset);
+    background-size: 20px 20px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 10px;
+  }
+  svg#topoSvg {
+    width: 100%;
+    min-width: 760px;
+    height: 295px;
+    display: block;
+  }
+  .node-box {
+    cursor: pointer;
+    transition: opacity 0.16s;
+  }
+  .node-box:hover rect.node-card {
+    stroke: var(--green);
+    stroke-width: 2;
+    filter: drop-shadow(0 0 8px rgba(167, 192, 128, 0.25));
+  }
+
+  /* Two Column Grid (minmax(0, ...) prevents grid items from overflowing mobile viewport) */
+  .two-col {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 18px;
+  }
+  .two-col.single-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .two-col > .card {
+    min-width: 0;
+  }
+  @media (max-width: 980px) {
+    .two-col { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-inset);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  th, td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+  th {
+    background: var(--th-bg);
+    color: var(--secondary);
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.45px;
+    white-space: nowrap;
+  }
+  tbody tr {
+    transition: background 0.12s;
+  }
+  tbody tr:hover td {
+    background: rgba(167, 192, 128, 0.045);
+  }
+  .mono { font-family: var(--mono); }
+  .muted { color: var(--muted); }
+  .text-strong { color: var(--text-strong); }
+
+  /* Filters */
+  .filters {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  select, input[type="search"] {
+    background: var(--surface);
+    color: var(--text-strong);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    font-size: 12px;
+    font-family: var(--sans);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  select:focus, input[type="search"]:focus {
+    border-color: var(--green);
+  }
+  input[type="search"]::placeholder {
+    color: var(--muted);
+  }
+
+  details summary {
+    cursor: pointer;
+    color: var(--aqua);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    user-select: none;
+  }
+  details summary:hover {
+    color: var(--green);
+  }
+  .obs-box {
+    margin-top: 7px;
+    padding: 9px 11px;
+    background: var(--bg-canvas);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-family: var(--mono);
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--text);
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+  .dot-on { background: var(--green); box-shadow: 0 0 7px rgba(167, 192, 128, 0.75); }
+  .dot-off { background: var(--base02); }
+
+  /* Empty state when all modules hidden */
+  .empty-state {
+    text-align: center;
+    padding: 56px 24px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--bg);
+    color: var(--secondary);
+  }
+  .empty-state h3 {
+    margin: 0 0 8px;
+    color: var(--text-strong);
+    font-size: 15px;
+  }
+
+  /* =========================================================
+     Bottom-Right Floating Module Switcher (IPFinal Style)
+     ========================================================= */
+  .fab-wrap {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 60;
+  }
+  .fab-btn {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    padding: 0;
+    background: var(--surface);
+    border: 1.5px solid rgba(167, 192, 128, 0.5);
+    color: var(--green);
+    box-shadow: var(--shadow-float);
+    position: relative;
+  }
+  .fab-btn:hover:not(:disabled) {
+    background: var(--surface-hover);
+    border-color: var(--green);
+    transform: translateY(-2px);
+  }
+  .fab-btn[aria-expanded="true"] {
+    background: rgba(167, 192, 128, 0.18);
+    border-color: var(--green);
+  }
+  .fab-badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--green);
+    color: var(--bg-canvas);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--bg-canvas);
+    line-height: 1;
+  }
+
+  .module-popover {
+    position: fixed;
+    right: 22px;
+    bottom: 86px;
+    width: 290px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 120px);
+    overflow-y: auto;
+    background: var(--bg);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-float);
+    padding: 16px;
+    z-index: 65;
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+    pointer-events: none;
+    transition: opacity 0.16s ease, transform 0.16s ease;
+  }
+  .module-popover.open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+  .pop-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .pop-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-bright);
+  }
+  .pop-reset {
+    background: transparent;
+    border: none;
+    color: var(--secondary);
+    font-size: 12px;
+    padding: 3px 6px;
+    border-radius: 6px;
+  }
+  .pop-reset:hover:not(:disabled) {
+    background: var(--surface);
+    color: var(--green);
+    border-color: transparent;
+  }
+  .pop-hint {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .pop-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .pop-item {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 8px 9px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.12s;
+  }
+  .pop-item:hover {
+    background: var(--surface);
+  }
+  .pop-checkbox {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    border: 1.5px solid var(--base03);
+    background: var(--surface-inset);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.14s, border-color 0.14s;
+  }
+  .pop-item.checked .pop-checkbox {
+    background: var(--green);
+    border-color: var(--green);
+    color: var(--bg-canvas);
+  }
+  .pop-item-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+  .pop-item-name {
+    font-size: 13px;
+    color: var(--text-strong);
+    font-weight: 500;
+  }
+  .pop-item:not(.checked) .pop-item-name {
+    color: var(--muted);
+  }
+  .pop-item-desc {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Toast notification */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    transform: translateX(-50%) translateY(16px);
+    background: var(--surface);
+    color: var(--text-bright);
+    border: 1px solid rgba(167, 192, 128, 0.45);
+    border-radius: 999px;
+    padding: 7px 16px;
+    font-size: 12px;
+    box-shadow: var(--shadow-float);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    z-index: 80;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  @media (max-width: 640px) {
+    header { padding: 0 14px; height: 48px; }
+    main { padding: 14px 14px 96px; gap: 14px; }
+    .card { padding: 14px; }
+    .fab-wrap { right: 16px; bottom: 16px; }
+    .module-popover { right: 16px; bottom: 78px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="brand-logo" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+        <circle cx="12" cy="11" r="2.5"/>
+      </svg>
+    </span>
+    <h1>net-scope</h1>
+  </div>
+  <div class="header-actions">
+    <button class="nav-icon-btn" id="btnCopyApi" type="button" title="复制 /api/snapshot 地址" aria-label="复制 /api/snapshot 地址">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    </button>
+    <button class="nav-icon-btn" id="btnTheme" type="button" title="切换 Everforest 浅色/深色主题" aria-label="切换 Everforest 浅色/深色主题">
+      <svg id="themeIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+    </button>
+    <button class="nav-icon-btn primary" id="btnProbe" type="button" title="立即重新探测" aria-label="立即重新探测">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+    </button>
+  </div>
+</header>
+
+<main>
+  <!-- Empty State (shown if user hides every module) -->
+  <section id="emptyState" class="empty-state module-hidden">
+    <h3>当前已隐藏所有页面模块</h3>
+    <p style="margin:0 0 16px;font-size:12.5px;">点击右下角的模块开关，或一键恢复全部显示。</p>
+    <button class="primary" id="btnRestoreAll">恢复全部模块</button>
+  </section>
+
+  <!-- Module: KPI Summary -->
+  <section class="kpi-grid" id="kpiGrid" data-module="kpi"></section>
+
+  <!-- Module: Drift & Unscoped Alerts -->
+  <section id="alertSection" data-module="alerts" style="display:none;"></section>
+
+  <!-- Module: Live Topology SVG -->
+  <section class="card" data-module="topology">
+    <div class="section-head">
+      <div class="section-title">
+        <span class="section-icon" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        </span>
+        <h2>实时网络拓扑图</h2>
+      </div>
+      <div class="meta-text" id="topoLegend">点击节点筛选事实 · 实线: 活跃链路 · 虚线: 离线/隧道</div>
+    </div>
+    <div class="topo-wrap">
+      <svg id="topoSvg" viewBox="0 0 980 295"></svg>
+    </div>
+  </section>
+
+  <!-- Two-Column Container: Tailnet Peers + sing-box Outbounds -->
+  <section class="two-col" id="twoColRow">
+    <!-- Module: Tailnet Peers -->
+    <div class="card" data-module="peers">
+      <div class="section-head">
+        <div class="section-title">
+          <span class="section-icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          </span>
+          <h2>Tailnet 设备与权限</h2>
+        </div>
+        <span class="meta-text" id="tsNetcheck"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>设备</th>
+              <th>Tailscale IP</th>
+              <th>直连 / 中继</th>
+              <th>Scope 权限</th>
+            </tr>
+          </thead>
+          <tbody id="peersBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Module: sing-box Outbounds -->
+    <div class="card" data-module="proxies">
+      <div class="section-head">
+        <div class="section-title">
+          <span class="section-icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </span>
+          <h2>sing-box 出站与代理链</h2>
+        </div>
+        <div class="filters">
+          <span class="meta-text" id="sbApiInfo"></span>
+          <button id="btnDelayTest" title="测试各节点到 gstatic generate_204 的实时延迟">测速</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>节点 / 组</th>
+              <th>类型</th>
+              <th>延迟 / 操作</th>
+            </tr>
+          </thead>
+          <tbody id="proxiesBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Module: Facts Ledger -->
+  <section class="card" data-module="facts">
+    <div class="section-head">
+      <div class="section-title">
+        <span class="section-icon" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        </span>
+        <h2>事实账本（SCOPE.md 状态机）</h2>
+      </div>
+      <div class="filters">
+        <select id="fDomain">
+          <option value="">全部域</option>
+          <option value="network">network</option>
+          <option value="host">host</option>
+          <option value="service">service</option>
+          <option value="capability">capability</option>
+        </select>
+        <select id="fStatus">
+          <option value="">全部状态</option>
+          <option value="corroborated">corroborated</option>
+          <option value="observed">observed</option>
+          <option value="stale">stale</option>
+          <option value="disputed">disputed</option>
+          <option value="unknown">unknown</option>
+          <option value="asserted">asserted</option>
+        </select>
+        <select id="fTarget">
+          <option value="">全部目标</option>
+        </select>
+        <input type="search" id="fSearch" placeholder="搜索事实 / 证据..." />
+        <button id="btnClearFilter">重置</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>事实</th>
+            <th>当前值</th>
+            <th>状态</th>
+            <th>观测点 &amp; 时效</th>
+            <th>证据</th>
+          </tr>
+        </thead>
+        <tbody id="factsBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<!-- Bottom-Right Floating Module Visibility Switcher (IPFinal-inspired) -->
+<div class="module-popover" id="modulePopover" role="dialog" aria-label="页面模块显示设置">
+  <div class="pop-header">
+    <span class="pop-title">页面模块</span>
+    <button class="pop-reset" id="btnShowAllModules" type="button">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+      <span>全部显示</span>
+    </button>
+  </div>
+  <div class="pop-hint">勾选需要展示的卡片；设置仅保存在本浏览器</div>
+  <div class="pop-list" id="moduleList"></div>
+</div>
+
+<div class="fab-wrap">
+  <button class="fab-btn" id="fabModules" type="button" aria-expanded="false" aria-controls="modulePopover" title="自定义显示模块">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+      <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+      <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+      <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+    </svg>
+    <span class="fab-badge" id="fabBadge">7</span>
+  </button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let SNAPSHOT = null;
+let SWITCHING_PROXY = null;
+let TOAST_TIMER = null;
+
+/* =========================================================
+   Module Visibility Manager (persisted in localStorage)
+   ========================================================= */
+const MODULE_STORAGE_KEY = 'net_scope_visible_modules_v1';
+const MODULES = [
+  { id: 'kpi',      name: '概览指标',         desc: '出口 IP、代理、DNS Guard 与健康度' },
+  { id: 'alerts',   name: '漂移与治理告警',   desc: '配置漂移与未纳管设备提醒' },
+  { id: 'topology', name: '实时网络拓扑图',   desc: '节点关系与链路状态可视化' },
+  { id: 'peers',    name: 'Tailnet 设备与权限', desc: '组网节点、直连/中继与探测权限' },
+  { id: 'proxies',  name: 'sing-box 代理出站', desc: '节点延迟测速与一键切换' },
+  { id: 'facts',    name: '事实账本',         desc: '全量事实条目、TTL 与原始证据' },
+];
+
+function loadModulePrefs() {
+  const defaults = Object.fromEntries(MODULES.map(m => [m.id, true]));
+  try {
+    const raw = localStorage.getItem(MODULE_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      for (const m of MODULES) {
+        if (typeof parsed[m.id] === 'boolean') defaults[m.id] = parsed[m.id];
+      }
+    }
+  } catch (_) {}
+  return defaults;
+}
+
+let MODULE_PREFS = loadModulePrefs();
+
+function saveModulePrefs() {
+  try {
+    localStorage.setItem(MODULE_STORAGE_KEY, JSON.stringify(MODULE_PREFS));
+  } catch (_) {}
+}
+
+function applyModuleVisibility() {
+  let visibleCount = 0;
+  for (const m of MODULES) {
+    const visible = Boolean(MODULE_PREFS[m.id]);
+    if (visible) visibleCount++;
+    const el = document.querySelector(`[data-module="${m.id}"]`);
+    if (el) {
+      el.classList.toggle('module-hidden', !visible);
+    }
+  }
+
+  // Gracefully adjust two-col layout when peers or proxies is hidden
+  const twoCol = document.getElementById('twoColRow');
+  const peersOn = Boolean(MODULE_PREFS.peers);
+  const proxiesOn = Boolean(MODULE_PREFS.proxies);
+  twoCol.classList.toggle('module-hidden', !peersOn && !proxiesOn);
+  twoCol.classList.toggle('single-col', (peersOn && !proxiesOn) || (!peersOn && proxiesOn));
+
+  // Empty state if everything is hidden
+  document.getElementById('emptyState').classList.toggle('module-hidden', visibleCount > 0);
+
+  // Update FAB count badge
+  document.getElementById('fabBadge').textContent = String(visibleCount);
+  renderModulePopoverList();
+}
+
+function renderModulePopoverList() {
+  const container = document.getElementById('moduleList');
+  container.innerHTML = MODULES.map(m => {
+    const checked = Boolean(MODULE_PREFS[m.id]);
+    return `
+      <div class="pop-item ${checked ? 'checked' : ''}" role="checkbox" aria-checked="${checked}" tabindex="0" data-toggle-module="${m.id}">
+        <span class="pop-checkbox" aria-hidden="true">
+          ${checked ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+        </span>
+        <span class="pop-item-text">
+          <span class="pop-item-name">${esc(m.name)}</span>
+          <span class="pop-item-desc">${esc(m.desc)}</span>
+        </span>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleModule(id) {
+  MODULE_PREFS[id] = !MODULE_PREFS[id];
+  saveModulePrefs();
+  initTheme();
+  applyModuleVisibility();
+}
+
+function showAllModules() {
+  for (const m of MODULES) MODULE_PREFS[m.id] = true;
+  saveModulePrefs();
+  initTheme();
+  applyModuleVisibility();
+  showToast('已恢复显示全部模块');
+}
+
+function setPopoverOpen(open) {
+  const pop = document.getElementById('modulePopover');
+  const fab = document.getElementById('fabModules');
+  pop.classList.toggle('open', open);
+  fab.setAttribute('aria-expanded', String(open));
+}
+
+/* =========================================================
+   Helpers
+   ========================================================= */
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(TOAST_TIMER);
+  TOAST_TIMER = setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+function copyText(text, label) {
+  navigator.clipboard?.writeText(text);
+  showToast(label || '已复制到剪贴板');
+}
+
+function formatDuration(sec) {
+  if (sec == null || Number.isNaN(sec)) return '—';
+  if (sec >= 3600 && sec % 3600 === 0) return `${sec / 3600}h`;
+  if (sec >= 3600) return `${(sec / 3600).toFixed(1)}h`;
+  if (sec >= 60 && sec % 60 === 0) return `${sec / 60}m`;
+  return `${sec}s`;
+}
+
+function formatAge(sec) {
+  if (sec == null) return '—';
+  if (sec < 60) return `${sec}s`;
+  if (sec < 3600) return `${Math.floor(sec / 60)}m ${sec % 60}s`;
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return `${h}h ${m}m`;
+}
+
+function statusBadge(st) {
+  const labels = {
+    corroborated: 'corroborated · 多源一致',
+    observed: 'observed · 单点实测',
+    stale: 'stale · 已过期',
+    disputed: 'disputed · 冲突',
+    unknown: 'unknown · 无法观测',
+    asserted: 'asserted · 仅声称'
+  };
+  return `<span class="badge st-${esc(st)}">${esc(labels[st] || st)}</span>`;
+}
+
+/* =========================================================
+   Renderers
+   ========================================================= */
+function renderKPIs(snap) {
+  const s = snap.summary || {};
+  const sc = s.status_counts || {};
+  const mac = snap.mac || {};
+  const dnsClass = s.dns_guard_ok ? 'st-ok' : 'st-err';
+  const dnsText = s.dns_guard_ok ? 'DNS 指向本机' : 'DNS 未指向本机';
+  const fakeClass = s.fakeip_ok ? 'st-aqua' : 'st-warn';
+  const fakeText = s.fakeip_ok ? 'FakeIP 正常' : 'FakeIP 异常';
+
+  const total = Math.max(s.total_facts || 0, 1);
+  const pct = n => ((n || 0) / total * 100).toFixed(1);
+  const egressIp = s.egress_ip || 'unreachable';
+
+  document.getElementById('kpiGrid').innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">公网出口 IP</span>
+        <span class="badge st-observed">实时 curl</span>
+      </div>
+      <div class="kpi-val">
+        <span>${esc(egressIp)}</span>
+        ${s.egress_ip ? `<button class="icon-btn" type="button" onclick="copyText('${esc(s.egress_ip)}', '已复制出口 IP')" title="复制 IP">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>` : ''}
+      </div>
+      <div class="kpi-sub">LAN ${esc(mac.lan_ip || '—')} · GW ${esc(mac.gateway || '—')}</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">当前代理出站</span>
+        <span class="badge st-ok">sing-box</span>
+      </div>
+      <div class="kpi-val">${esc(s.active_proxy || 'unknown')}</div>
+      <div class="kpi-chips">
+        <span class="badge ${dnsClass}">${dnsText}</span>
+        <span class="badge ${fakeClass}">${fakeText}</span>
+      </div>
+      <div class="kpi-sub">DNS: ${esc((mac.dns_servers || []).join(', ') || 'DHCP')}</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-head">
+        <span class="kpi-label">事实健康度</span>
+        <span class="badge st-purple">${s.total_facts || 0} 条事实</span>
+      </div>
+      <div class="health-bar" title="多源一致 / 单点实测 / 过期 / 冲突 / 未知">
+        <div class="health-seg" style="width:${pct(sc.corroborated)}%;background:var(--green);"></div>
+        <div class="health-seg" style="width:${pct(sc.observed)}%;background:var(--blue);"></div>
+        <div class="health-seg" style="width:${pct(sc.stale)}%;background:var(--yellow);"></div>
+        <div class="health-seg" style="width:${pct(sc.disputed)}%;background:var(--red);"></div>
+        <div class="health-seg" style="width:${pct((sc.unknown || 0) + (sc.asserted || 0))}%;background:var(--base02);"></div>
+      </div>
+      <div class="mini-stats">
+        <div class="mini-stat">
+          <span class="mini-stat-label">多源 / 实测</span>
+          <span class="mini-stat-val" style="color:var(--green);">${sc.corroborated || 0} / ${sc.observed || 0}</span>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-stat-label">配置漂移</span>
+          <span class="mini-stat-val" style="color:${s.drift_count ? 'var(--orange)' : 'var(--text-strong)'};">${s.drift_count || 0}</span>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-stat-label">未纳管设备</span>
+          <span class="mini-stat-val" style="color:${s.unscoped_peers_count ? 'var(--yellow)' : 'var(--text-strong)'};">${s.unscoped_peers_count || 0}</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderAlerts(snap) {
+  const sec = document.getElementById('alertSection');
+  const lines = [];
+  for (const d of (snap.drifts || [])) {
+    lines.push(`
+      <div class="alert-item">
+        <span class="sig-icon sig-warn">!</span>
+        <div><b>配置漂移</b> [${esc(d.target)}] ${esc(d.label)}：<code>${esc(d.source)}</code> 为 <code>${esc(d.declared)}</code>，实测为 <code>${esc(d.observed)}</code></div>
+      </div>
+    `);
+  }
+  const unscoped = (snap.tailscale || {}).unscoped_peers || [];
+  if (unscoped.length > 0) {
+    const names = unscoped.map(p => `${p.hostname || p.id} (${p.tailscale_ip}${p.exit_node_option ? ', ExitNode' : ''})`).join(' · ');
+    lines.push(`
+      <div class="alert-item">
+        <span class="sig-icon sig-info">i</span>
+        <div><b>未写入 scope.yaml 的 Tailnet 设备</b>：${esc(names)}</div>
+      </div>
+    `);
+  }
+  if (snap.summary && snap.summary.dns_guard_ok === false) {
+    lines.push(`
+      <div class="alert-item">
+        <span class="sig-icon sig-err">×</span>
+        <div><b>Mac DNS 未指向本机</b>：请检查 Ethernet DNS 是否被 DHCP 覆盖（见 network.md §0.1）。</div>
+      </div>
+    `);
+  }
+  if (!lines.length) {
+    sec.style.display = 'none';
+    return;
+  }
+  sec.style.display = 'block';
+  sec.innerHTML = `<div class="alert-box"><h3>运行时漂移与治理提醒（以实时事实为准）</h3>${lines.join('')}</div>`;
+}
+
+function renderTopology(snap) {
+  const svg = document.getElementById('topoSvg');
+  const topo = snap.topology || { nodes: [], edges: [] };
+  const nodes = topo.nodes || [];
+  const edges = topo.edges || [];
+
+  const pos = {};
+  const roleX = { gateway: 50, proxy_host: 295, vps: 555, egress: 785 };
+  const coreY = 42;
+
+  const peers = [];
+  let exitNode = null;
+  for (const n of nodes) {
+    if (n.role in roleX) {
+      pos[n.id] = { x: roleX[n.role], y: coreY, w: 175, h: 68 };
+    } else if (n.role === 'exit_node') {
+      exitNode = n;
+    } else {
+      peers.push(n);
+    }
+  }
+  if (exitNode) {
+    pos[exitNode.id] = { x: 295, y: 188, w: 175, h: 64 };
+  }
+  const peerSlots = [
+    { x: 40, y: 188 },
+    { x: 540, y: 188 },
+    { x: 750, y: 188 },
+    { x: 40, y: 120 },
+  ];
+  peers.forEach((p, idx) => {
+    const slot = peerSlots[idx] || { x: 40 + (idx % 4) * 230, y: 195 };
+    pos[p.id] = { x: slot.x, y: slot.y, w: 180, h: 64 };
+  });
+
+  /* Base16 Everforest SVG Palette (reacts automatically to light/dark theme) */
+  const statusStroke = {
+    corroborated: 'var(--green)',
+    observed: 'var(--blue)',
+    stale: 'var(--yellow)',
+    disputed: 'var(--red)',
+    unknown: 'var(--border-strong)',
+    asserted: 'var(--border-strong)'
+  };
+
+  let out = '';
+
+  // Draw edges
+  for (const e of edges) {
+    const a = pos[e.from], b = pos[e.to];
+    if (!a || !b) continue;
+    const x1 = a.x + a.w / 2, y1 = a.y + a.h / 2;
+    const x2 = b.x + b.w / 2, y2 = b.y + b.h / 2;
+    const stroke = e.active ? (e.kind === 'proxy' ? 'var(--green)' : 'var(--aqua)') : 'var(--border-strong)';
+    const dash = e.active ? (e.kind === 'tailscale' ? '5 4' : '') : '3 4';
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - 8;
+    const labelText = esc(e.label);
+    const pillW = Math.max(92, Math.min(148, (e.label || '').length * 7 + 18));
+    out += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${e.active ? 2 : 1.4}" ${dash ? `stroke-dasharray="${dash}"` : ''} opacity="0.85" />`;
+    out += `<rect x="${mx - pillW / 2}" y="${my - 10}" width="${pillW}" height="18" rx="9" fill="var(--bg-canvas)" stroke="var(--border-strong)" stroke-width="0.9" opacity="0.96" />`;
+    out += `<text x="${mx}" y="${my + 2.5}" text-anchor="middle" fill="var(--text)" font-size="10" font-family="ui-monospace, monospace">${labelText}</text>`;
+  }
+
+  // Draw nodes
+  for (const n of nodes) {
+    const p = pos[n.id];
+    if (!p) continue;
+    const sc = statusStroke[n.status] || 'var(--border-strong)';
+    out += `
+      <g class="node-box" onclick="filterByTarget('${esc(n.id)}')">
+        <rect class="node-card" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="11" fill="var(--bg)" stroke="${sc}" stroke-width="1.6" />
+        <circle cx="${p.x + 15}" cy="${p.y + 22}" r="4.5" fill="${sc}" />
+        <text x="${p.x + 27}" y="${p.y + 26}" fill="var(--text-bright)" font-size="12.5" font-weight="600">${esc(n.label)}</text>
+        <text x="${p.x + 15}" y="${p.y + 47}" fill="var(--secondary)" font-size="10.5" font-family="ui-monospace, monospace">${esc((n.sub || '').slice(0, 26))}</text>
+      </g>
+    `;
+  }
+  svg.innerHTML = out;
+}
+
+function renderPeers(snap) {
+  const ts = snap.tailscale || {};
+  const nc = ts.netcheck || {};
+  document.getElementById('tsNetcheck').textContent = nc.ok
+    ? `IPv6: ${nc.ipv6 ? 'yes' : 'no'} · UPnP: ${nc.upnp ? 'yes' : 'no'} · DERP: ${nc.nearest_derp || '—'}`
+    : '';
+
+  const rows = (ts.peers || []).map(p => `
+    <tr>
+      <td>
+        <span class="dot ${p.online ? 'dot-on' : 'dot-off'}"></span>
+        <b class="text-strong">${esc(p.id)}</b>
+        ${p.exit_node_option ? '<span class="badge st-ok" style="margin-left:4px;">ExitNode</span>' : ''}
+        ${!p.in_scope ? '<span class="badge st-warn" style="margin-left:4px;">未在 scope</span>' : ''}
+        <div class="muted mono" style="font-size:11px;margin-top:2px;">${esc(p.hostname || '')} · ${esc(p.os || '')}</div>
+      </td>
+      <td class="mono">${esc(p.tailscale_ip || '—')}</td>
+      <td class="mono muted">${esc(p.cur_addr || (p.relay ? 'relay:' + p.relay : 'idle'))}</td>
+      <td>
+        ${p.may_probe ? '<span class="badge st-observed">may_probe</span>' : '<span class="badge st-unknown">只读列表</span>'}
+      </td>
+    </tr>
+  `).join('');
+  document.getElementById('peersBody').innerHTML = rows || '<tr><td colspan="4" class="muted">无数据</td></tr>';
+}
+
+function renderProxies(snap) {
+  const mac = snap.mac || {};
+  const cfg = mac.singbox_config || {};
+  const proxies = mac.singbox_proxies || {};
+  document.getElementById('sbApiInfo').textContent = cfg.clash_api ? `API: ${cfg.clash_api}` : '';
+
+  const active = mac.active_proxy;
+  const selector = proxies.proxy || {};
+  const candidates = selector.all || Object.keys(proxies).filter(k => k !== 'proxy');
+
+  const rows = candidates.map(name => {
+    const info = proxies[name] || { type: 'Proxy' };
+    const isSel = name === active;
+    const isSwitching = SWITCHING_PROXY === name;
+    const delayStr = info.delay_ms ? `${info.delay_ms} ms` : '—';
+    const delayColor = !info.delay_ms ? 'var(--muted)' : (info.delay_ms < 150 ? 'var(--green)' : (info.delay_ms < 300 ? 'var(--yellow)' : 'var(--orange)'));
+    const subNow = info.now ? `<div class="muted" style="font-size:11px;margin-top:2px;">当前择优 → ${esc(info.now)}</div>` : '';
+    const rowStyle = isSel ? 'background: rgba(167, 192, 128, 0.1);' : 'cursor: pointer;';
+    return `
+      <tr style="${rowStyle}" ${isSel ? '' : `onclick="selectProxy('${esc(name)}')"`}>
+        <td class="mono">
+          ${isSel ? '<span style="color:var(--green);">▶ </span>' : ''}<b class="text-strong">${esc(name)}</b>
+          ${subNow}
+        </td>
+        <td class="mono muted">${esc(info.type || '—')}</td>
+        <td class="mono" style="white-space:nowrap;">
+          <span style="color:${delayColor};margin-right:8px;">${esc(delayStr)}</span>
+          ${isSel
+            ? '<span class="badge st-ok">当前生效</span>'
+            : `<button onclick="event.stopPropagation(); selectProxy('${esc(name)}')" ${SWITCHING_PROXY ? 'disabled' : ''}>${isSwitching ? '切换中...' : '切换'}</button>`
+          }
+        </td>
+      </tr>
+    `;
+  }).join('');
+  document.getElementById('proxiesBody').innerHTML = rows || '<tr><td colspan="3" class="muted">sing-box API 未响应</td></tr>';
+}
+
+async function selectProxy(name) {
+  if (SWITCHING_PROXY) return;
+  SWITCHING_PROXY = name;
+  if (SNAPSHOT) renderProxies(SNAPSHOT);
+  try {
+    const res = await fetch('/api/proxy/select', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ group: 'proxy', name })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert('切换失败：' + (data.error || ('HTTP ' + res.status)));
+    } else {
+      renderAll(data);
+      showToast(`已切换代理至 ${name}`);
+    }
+  } catch (err) {
+    alert('切换请求异常：' + err);
+  } finally {
+    SWITCHING_PROXY = null;
+    if (SNAPSHOT) renderProxies(SNAPSHOT);
+  }
+}
+
+function populateTargetFilter(facts) {
+  const sel = document.getElementById('fTarget');
+  const cur = sel.value;
+  const targets = [...new Set(facts.map(f => f.target))].sort();
+  sel.innerHTML = '<option value="">全部目标</option>' + targets.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  sel.value = cur;
+}
+
+function renderFacts() {
+  if (!SNAPSHOT) return;
+  const d = document.getElementById('fDomain').value;
+  const st = document.getElementById('fStatus').value;
+  const tgt = document.getElementById('fTarget').value;
+  const q = document.getElementById('fSearch').value.trim().toLowerCase();
+
+  const filtered = (SNAPSHOT.facts || []).filter(f => {
+    if (d && f.domain !== d) return false;
+    if (st && f.status !== st) return false;
+    if (tgt && f.target !== tgt) return false;
+    if (q) {
+      const hay = `${f.id} ${f.label} ${f.target} ${f.value} ${f.reason || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const rows = filtered.map(f => {
+    const obsHtml = (f.observations || []).map(o => `
+      <div class="obs-box">
+        <div><b>vantage:</b> ${esc(o.vantage)} · <b>method:</b> ${esc(o.method)} · <b>hash:</b> ${esc(o.evidence_hash)}</div>
+        <div><b>cmd:</b> ${esc(o.command)}</div>
+        <div><b>summary:</b> ${esc(o.evidence_summary)}</div>
+        ${o.error ? `<div style="color:var(--red)"><b>error:</b> ${esc(o.error)}</div>` : ''}
+      </div>
+    `).join('');
+
+    const driftHtml = f.drift
+      ? `<div style="color:var(--orange);font-size:11px;margin-top:4px;">漂移：scope.yaml=${esc(f.drift.declared)}</div>`
+      : '';
+    const reasonHtml = f.reason
+      ? `<div class="muted" style="font-size:11px;margin-top:4px;">${esc(f.reason)}</div>`
+      : '';
+
+    return `
+      <tr>
+        <td>
+          <b class="text-strong">${esc(f.label)}</b>
+          <div class="mono muted" style="font-size:11px;margin-top:2px;">${esc(f.id)} · ${esc(f.domain)}</div>
+        </td>
+        <td class="mono">
+          ${esc(f.value ?? '—')}
+          ${driftHtml}
+        </td>
+        <td>
+          ${statusBadge(f.status)}
+          ${reasonHtml}
+        </td>
+        <td class="mono muted">
+          ${esc((f.vantages || []).join(', ') || '—')}
+          <div style="font-size:11px;margin-top:2px;">${f.age_seconds != null ? `${formatAge(f.age_seconds)} / TTL ${formatDuration(f.ttl_seconds)}` : '—'}</div>
+        </td>
+        <td>
+          <details>
+            <summary>查看证据 (${(f.observations || []).length})</summary>
+            ${obsHtml}
+          </details>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  document.getElementById('factsBody').innerHTML = rows || '<tr><td colspan="5" class="muted">没有匹配的事实条目</td></tr>';
+}
+
+function filterByTarget(targetId) {
+  if (!MODULE_PREFS.facts) {
+    MODULE_PREFS.facts = true;
+    saveModulePrefs();
+    initTheme();
+    applyModuleVisibility();
+  }
+  const sel = document.getElementById('fTarget');
+  if ([...sel.options].some(o => o.value === targetId)) {
+    sel.value = targetId;
+  } else {
+    sel.value = '';
+  }
+  renderFacts();
+  document.getElementById('factsBody').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function renderAll(snap) {
+  SNAPSHOT = snap;
+  renderKPIs(snap);
+  renderAlerts(snap);
+  renderTopology(snap);
+  renderPeers(snap);
+  renderProxies(snap);
+  populateTargetFilter(snap.facts || []);
+  renderFacts();
+}
+
+/* =========================================================
+   Theme Manager (Base16 Everforest Dark <-> Light)
+   ========================================================= */
+const THEME_STORAGE_KEY = 'net_scope_theme_v1';
+const SUN_ICON = '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>';
+const MOON_ICON = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+
+function applyTheme(mode) {
+  const isLight = mode === 'light';
+  document.documentElement.setAttribute('data-theme', isLight ? 'base16-everforest-light' : 'base16-everforest-dark');
+  const metaTheme = document.getElementById('metaThemeColor');
+  if (metaTheme) metaTheme.setAttribute('content', isLight ? '#efebd4' : '#232a2e');
+  const icon = document.getElementById('themeIcon');
+  if (icon) icon.innerHTML = isLight ? MOON_ICON : SUN_ICON;
+  const btn = document.getElementById('btnTheme');
+  if (btn) btn.title = isLight ? '切换为 Everforest Dark' : '切换为 Everforest Light';
+}
+
+function initTheme() {
+  let saved = 'dark';
+  try {
+    const v = localStorage.getItem(THEME_STORAGE_KEY);
+    if (v === 'light' || v === 'dark') saved = v;
+  } catch (_) {}
+  applyTheme(saved);
+}
+
+function toggleTheme() {
+  const isLight = document.documentElement.getAttribute('data-theme') === 'base16-everforest-light';
+  const next = isLight ? 'dark' : 'light';
+  try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch (_) {}
+  applyTheme(next);
+  showToast(next === 'light' ? '已切换 Everforest Light' : '已切换 Everforest Dark');
+}
+
+/* =========================================================
+   API Actions
+   ========================================================= */
+async function fetchSnapshot() {
+  const res = await fetch('/api/snapshot');
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const snap = await res.json();
+  renderAll(snap);
+}
+
+async function triggerProbe(silent = false) {
+  const btn = document.getElementById('btnProbe');
+  btn.disabled = true;
+  btn.classList.add('probing');
+  try {
+    const res = await fetch('/api/probe', { method: 'POST' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const snap = await res.json();
+    renderAll(snap);
+    if (!silent) showToast('探测完成，已更新最新快照');
+  } catch (err) {
+    if (!silent) showToast('探测失败：' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('probing');
+  }
+}
+
+/* =========================================================
+   Event Bindings
+   ========================================================= */
+document.getElementById('btnProbe').addEventListener('click', () => triggerProbe(false));
+document.getElementById('btnTheme').addEventListener('click', toggleTheme);
+
+document.getElementById('btnDelayTest').addEventListener('click', async () => {
+  const btn = document.getElementById('btnDelayTest');
+  btn.disabled = true;
+  btn.textContent = '测速中...';
+  try {
+    const res = await fetch('/api/proxy/delay', { method: 'POST' });
+    const data = await res.json();
+    if (data.snapshot) renderAll(data.snapshot);
+    showToast('节点延迟测速完成');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '测速';
+  }
+});
+
+document.getElementById('btnCopyApi').addEventListener('click', () => {
+  copyText(`${location.origin}/api/snapshot`, '已复制 /api/snapshot 地址');
+});
+
+['fDomain', 'fStatus', 'fTarget'].forEach(id => document.getElementById(id).addEventListener('change', renderFacts));
+document.getElementById('fSearch').addEventListener('input', renderFacts);
+document.getElementById('btnClearFilter').addEventListener('click', () => {
+  document.getElementById('fDomain').value = '';
+  document.getElementById('fStatus').value = '';
+  document.getElementById('fTarget').value = '';
+  document.getElementById('fSearch').value = '';
+  renderFacts();
+});
+
+// Floating module switcher events
+document.getElementById('fabModules').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const isOpen = document.getElementById('modulePopover').classList.contains('open');
+  setPopoverOpen(!isOpen);
+});
+
+document.getElementById('modulePopover').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const item = e.target.closest('[data-toggle-module]');
+  if (item) {
+    toggleModule(item.getAttribute('data-toggle-module'));
+  }
+});
+
+document.getElementById('modulePopover').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    const item = e.target.closest('[data-toggle-module]');
+    if (item) {
+      e.preventDefault();
+      toggleModule(item.getAttribute('data-toggle-module'));
+    }
+  }
+});
+
+document.getElementById('btnShowAllModules').addEventListener('click', showAllModules);
+document.getElementById('btnRestoreAll').addEventListener('click', showAllModules);
+
+document.addEventListener('click', () => setPopoverOpen(false));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') setPopoverOpen(false);
+});
+
+/* =========================================================
+   Init: apply saved module visibility, paint cached snapshot
+   immediately, and trigger a fresh probe once on page open
+   ========================================================= */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+
+initTheme();
+applyModuleVisibility();
+fetchSnapshot().catch(() => {}).finally(() => {
+  triggerProbe(true);
+});
+setInterval(() => fetchSnapshot().catch(() => {}), 300000);
+</script>
+</body>
+</html>
