@@ -12,6 +12,7 @@ import json
 import os
 import re
 import socket
+import struct
 import subprocess
 import time
 import urllib.error
@@ -376,6 +377,124 @@ def _fetch_tailscale_raw() -> tuple[str, dict[str, Any] | None, dict[str, Any], 
     return "none", None, {}, {}, "no Tailscale socket, bridge, or CLI available"
 
 
+def _dns_query_a(domain: str, server: str = "127.0.0.1", port: int = 53, timeout: float = 1.5) -> str | None:
+    """Minimal pure-Python UDP DNS A-record query (zero external binaries)."""
+    try:
+        txid = os.urandom(2)
+        qname = b"".join(bytes([len(p)]) + p.encode("ascii") for p in domain.strip(".").split(".")) + b"\x00"
+        packet = txid + b"\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00" + qname + b"\x00\x01\x00\x01"
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.settimeout(timeout)
+            s.sendto(packet, (server, port))
+            resp, _ = s.recvfrom(512)
+        if len(resp) < 12 or resp[:2] != txid:
+            return None
+        qdcount, ancount = struct.unpack("!HH", resp[4:8])
+        if ancount < 1:
+            return None
+        idx = 12
+        for _ in range(qdcount):
+            while idx < len(resp):
+                length = resp[idx]
+                if length == 0:
+                    idx += 1
+                    break
+                if (length & 0xC0) == 0xC0:
+                    idx += 2
+                    break
+                idx += 1 + length
+            idx += 4
+        for _ in range(ancount):
+            if idx >= len(resp):
+                break
+            if (resp[idx] & 0xC0) == 0xC0:
+                idx += 2
+            else:
+                while idx < len(resp) and resp[idx] != 0:
+                    idx += 1 + resp[idx]
+                idx += 1
+            if idx + 10 > len(resp):
+                break
+            rtype, rclass, _ttl, rdlen = struct.unpack("!HHIH", resp[idx:idx + 10])
+            idx += 10
+            if rtype == 1 and rclass == 1 and rdlen == 4 and idx + 4 <= len(resp):
+                return socket.inet_ntoa(resp[idx:idx + 4])
+            idx += rdlen
+    except Exception:  # noqa: BLE001
+        return None
+    return None
+
+
+def _probe_linux_host_net() -> dict[str, Any]:
+    """Read host LAN IP, default gateway, DNS, and FakeIP natively on Linux (--network host)."""
+    route_file = Path("/proc/net/route")
+    if not route_file.exists():
+        return {}
+
+    gateway: str | None = None
+    default_if: str | None = None
+    best_metric: int | None = None
+    try:
+        for line in route_file.read_text(encoding="utf-8", errors="replace").splitlines()[1:]:
+            parts = line.split()
+            if len(parts) < 8:
+                continue
+            iface, dest, gw_hex, flags_hex, _, _, metric_s = parts[:7]
+            if dest != "00000000":
+                continue
+            flags = int(flags_hex, 16)
+            if not (flags & 0x2):  # RTF_GATEWAY
+                continue
+            metric = int(metric_s)
+            if best_metric is None or metric < best_metric:
+                best_metric = metric
+                default_if = iface
+                gateway = socket.inet_ntoa(struct.pack("<L", int(gw_hex, 16)))
+    except Exception:  # noqa: BLE001
+        pass
+
+    lan_ip: str | None = None
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect((gateway or "1.1.1.1", 80))
+            ip = s.getsockname()[0]
+            if ip and not ip.startswith("127."):
+                lan_ip = ip
+    except Exception:  # noqa: BLE001
+        pass
+
+    dns_servers: list[str] = []
+    resolv = Path("/etc/resolv.conf")
+    if resolv.exists():
+        try:
+            for line in resolv.read_text(encoding="utf-8", errors="replace").splitlines():
+                line = line.strip()
+                if line.startswith("nameserver"):
+                    parts = line.split()
+                    if len(parts) >= 2:
+                        dns_servers.append(parts[1])
+        except Exception:  # noqa: BLE001
+            pass
+
+    dns_guard_ok = any(d in ("127.0.0.1", "::1") for d in dns_servers)
+    fakeip_resolved = _dns_query_a("www.google.com", "127.0.0.1", 53, timeout=1.5)
+    if not fakeip_resolved and dns_servers:
+        fakeip_resolved = _dns_query_a("www.google.com", dns_servers[0], 53, timeout=1.5)
+    fakeip_ok = bool(fakeip_resolved and (fakeip_resolved.startswith("198.18.") or fakeip_resolved.startswith("198.19.")))
+
+    if not any((lan_ip, gateway, dns_servers, fakeip_resolved)):
+        return {}
+    return {
+        "lan_ip": lan_ip,
+        "gateway": gateway,
+        "default_if": default_if,
+        "dns_servers": dns_servers,
+        "dns_guard_ok": dns_guard_ok,
+        "fakeip_resolved": fakeip_resolved,
+        "fakeip_ok": fakeip_ok,
+    }
+
+
 def probe_tailscale_plane(
     facts: dict[str, Fact],
     scope_targets: dict[str, dict[str, Any]],
@@ -395,7 +514,10 @@ def probe_tailscale_plane(
     adapter, data, bridge_nc, host_net, err = _fetch_tailscale_raw()
     ts_meta["adapter"] = adapter
 
-    # Merge optional host_net (LAN IP, gateway, DNS Guard, FakeIP) when provided by host bridge
+    # Merge host_net (LAN IP, gateway, DNS Guard, FakeIP) from host bridge or native Linux procfs
+    if not host_net:
+        host_net = _probe_linux_host_net()
+    host_net_method = "host_bridge" if adapter == "http_bridge" else "linux_proc"
     if host_net:
         proxy_meta["lan_ip"] = host_net.get("lan_ip")
         proxy_meta["gateway"] = host_net.get("gateway")
@@ -419,8 +541,8 @@ def probe_tailscale_plane(
             f_lan.add_observation(
                 vantage=host_id,
                 value=host_net["lan_ip"],
-                method="host_bridge",
-                command="host-bridge: lan_ip",
+                method=host_net_method,
+                command=f"{host_net_method}: lan_ip",
                 evidence_summary=f"lan={host_net['lan_ip']} gw={host_net.get('gateway')}",
                 ok=True,
             )
@@ -436,8 +558,8 @@ def probe_tailscale_plane(
             f_gw.add_observation(
                 vantage=host_id,
                 value=f"{host_net['gateway']} ({host_net.get('default_if') or 'lan'})",
-                method="host_bridge",
-                command="host-bridge: default_gateway",
+                method=host_net_method,
+                command=f"{host_net_method}: default_gateway",
                 evidence_summary=f"gateway={host_net['gateway']}",
                 ok=True,
             )
@@ -454,8 +576,8 @@ def probe_tailscale_plane(
             f_dns.add_observation(
                 vantage=host_id,
                 value=", ".join(ds) if ds else "DHCP (未静态指向本机)",
-                method="host_bridge",
-                command="host-bridge: dns",
+                method=host_net_method,
+                command=f"{host_net_method}: dns",
                 evidence_summary=f"dns={ds} guard_ok={host_net.get('dns_guard_ok')}",
                 ok=True,
             )
@@ -472,8 +594,8 @@ def probe_tailscale_plane(
             f_fp.add_observation(
                 vantage=host_id,
                 value=f"{host_net['fakeip_resolved']} ({'FakeIP 正常' if ok_fp else '非 FakeIP'})",
-                method="host_bridge",
-                command="host-bridge: fakeip_dns",
+                method=host_net_method,
+                command=f"{host_net_method}: fakeip_dns",
                 evidence_summary=f"www.google.com -> {host_net['fakeip_resolved']}",
                 ok=True,
             )
